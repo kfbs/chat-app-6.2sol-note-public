@@ -612,7 +612,8 @@ async function recoverAdmin(id) {
     if (bytes > 256) throw new Error('パスワードは UTF-8 で256バイト以内です。');
     chunks.push(chunk);
   }
-  const password = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+  // Preserve a leading U+FEFF as part of the password.
+  const password = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
   if (!validPassword(password)) throw new Error('パスワードは12文字以上です。');
 
   await access(target);

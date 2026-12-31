@@ -472,8 +472,14 @@ test('channel join requests expose only open channel titles and grant access onl
   const file = `${room}/files/${attachment.item.id}`;
   const setReception = (cookie, open, status = 200) => request(url, reviews, { cookie, method: 'PUT', json: { open }, status });
   const apply = (id, status = 200) => request(url, `${directoryPath}/${id}`, { cookie: applicant, method: 'POST', status });
-  const discover = async (cookie = applicant) => (await request(url, directoryPath, { cookie })).payload;
-  const pending = async cookie => (await request(url, reviews, { cookie })).payload;
+  const readJoinListing = async (path, cookie, status = 200) => {
+    const { response, payload } = await request(url, path, { cookie, status });
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+    return payload;
+  };
+  const discover = (cookie = applicant) => readJoinListing(directoryPath, cookie);
+  const pending = cookie => readJoinListing(reviews, cookie);
   const review = (cookie, id, decision, status = 200) =>
     request(url, `${reviews}/${id}`, { cookie, json: { decision }, status });
   const assertProtected = async () => {
@@ -483,7 +489,7 @@ test('channel join requests expose only open channel titles and grant access onl
     assert.equal((await request(url, `/api/me?channel=${open}`, { cookie: applicant })).payload.channel, null);
   };
 
-  await request(url, directoryPath, { status: 401 });
+  await readJoinListing(directoryPath, undefined, 401);
   assert.deepEqual(await discover(), { items: [], after: null });
   await setReception(peer, true, 403);
   await setReception(owner, true);
@@ -499,9 +505,14 @@ test('channel join requests expose only open channel titles and grant access onl
   assert.equal(items.length, 1);
   const [first] = items;
   assert.equal(first.userId, 'applicant');
-  await request(url, reviews, { cookie: applicant, status: 404 });
-  await request(url, reviews, { cookie: admin, status: 404 });
-  await request(url, reviews, { cookie: peer, status: 403 });
+  await request(url, `/api/channels/${closed}/join-requests/${first.id}`, {
+    cookie: owner, json: { decision: 'approved' }, status: 409,
+  });
+  assert.deepEqual((await pending(owner)).items, [first]);
+  await request(url, `/api/channels/${closed}/messages`, { cookie: applicant, status: 404 });
+  await readJoinListing(reviews, applicant, 404);
+  await readJoinListing(reviews, admin, 404);
+  await readJoinListing(reviews, peer, 403);
   await review(peer, first.id, 'approved', 403);
   await review(owner, first.id, 'rejected');
   assert.equal((await discover()).items[0].requested, false);
@@ -2822,7 +2833,7 @@ test('operator TOTP setup rotates only an approved administrator key and revokes
 
 test('administrator recovery and restored snapshots keep account history but revoke recovery codes', { timeout: 20_000 }, async t => {
   const { directory, url, admin } = await startWithMember(t, 'admin-recovery-');
-  const newAdminPassword = 'server-recovery-passphrase-93';
+  const newAdminPassword = '\uFEFF管理者の回復用パスワード-93';
   const recovery = await databaseCommand(directory, 'recover-admin', newAdminPassword, 'member');
   assert.equal(recovery.code, 1);
   const same = await databaseCommand(directory, 'recover-admin', password, 'admin');
