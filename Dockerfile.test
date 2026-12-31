@@ -1,0 +1,11 @@
+FROM node:24-trixie-slim
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund && npx playwright install --with-deps --only-shell chromium
+
+COPY . ./
+# Windows のチェックアウトでも、Linux のバックアップテストから起動できるようにする。
+RUN sed -i 's/\r$//' scripts/backup.sh && chmod +x scripts/backup.sh
+
+CMD ["npm", "run", "test:all"]

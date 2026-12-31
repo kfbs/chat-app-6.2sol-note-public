@@ -1,0 +1,18 @@
+services:
+  chat:
+    build: .
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges=true
+    ports:
+      - "${CHAT_BIND_IP:-127.0.0.1}:${CHAT_PORT:-3000}:3000"
+    environment:
+      CHAT_ADMIN_ID: "${CHAT_ADMIN_ID:-admin}"
+      CHAT_ADMIN_PASSWORD: "${CHAT_ADMIN_PASSWORD:-}"
+    volumes:
+      - chat-data:/data
+    restart: unless-stopped
+
+volumes:
+  chat-data:

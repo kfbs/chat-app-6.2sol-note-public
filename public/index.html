@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+    <meta name="color-scheme" content="light">
+    <title>sol chat</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>sol chat</span></div>
+      <div id="account" class="account" hidden>
+        <span id="account-id" class="account-id"></span>
+        <button id="admin-link" class="button quiet" type="button" hidden>ユーザー管理</button>
+        <button id="account-settings-link" class="button quiet" type="button" aria-label="アカウント設定">設定</button>
+        <button id="logout" class="button quiet" type="button">ログアウト</button>
+      </div>
+    </header>
+    <p id="banner" class="banner" role="status" hidden></p>
+
+    <main id="auth" class="auth">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-tabs">
+          <button id="login-tab" type="button" aria-pressed="true">ログイン</button>
+          <button id="register-tab" type="button" aria-pressed="false">利用申請</button>
+          <button id="reset-tab" type="button" aria-pressed="false">再設定</button>
+        </div>
+        <h1 id="auth-title">ログイン</h1>
+        <p id="auth-description" class="subtle">職員アカウントで院内の連絡を確認できます。</p>
+        <button id="logout-retry" class="button secondary wide" type="button" hidden>ログアウトを再試行</button>
+        <form id="auth-form">
+          <label for="user-id">ユーザー ID</label>
+          <input id="user-id" name="id" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required maxlength="32">
+          <p id="id-hint" class="field-hint" hidden>3〜32文字。半角英数字で始め、以降は「.」「_」「-」も使えます。</p>
+          <div id="application-name-field" hidden>
+            <label for="application-name">氏名</label>
+            <input id="application-name" name="fullName" type="text" autocomplete="off" autocorrect="off" spellcheck="false"
+              maxlength="80" aria-describedby="application-name-hint" disabled>
+            <p id="application-name-hint" class="field-hint">職員として登録されている氏名を入力してください。承認時に管理者が確認します。</p>
+          </div>
+          <div id="reset-code-field" hidden>
+            <label for="recovery-code">再設定コード</label>
+            <input id="recovery-code" name="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="43">
+          </div>
+          <label id="password-label" for="password">パスワード</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+          <p id="password-hint" class="field-hint" hidden>12文字以上。UTF-8 で256バイト以内。</p>
+          <details id="login-totp-field">
+            <summary>サイト管理者の認証コードを入力</summary>
+            <label for="login-totp">認証アプリの6桁のコード</label>
+            <input id="login-totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code"
+              autocapitalize="off" spellcheck="false" maxlength="6">
+          </details>
+          <div id="reset-confirm-field" hidden>
+            <label for="reset-confirm">新しいパスワードの確認</label>
+            <input id="reset-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="256">
+          </div>
+          <p id="auth-status" class="form-status" role="status" hidden></p>
+          <button id="auth-submit" class="button primary wide" type="submit">ログイン</button>
+        </form>
+      </section>
+    </main>
+
+    <main id="workspace" class="workspace" hidden>
+      <aside class="sidebar" aria-label="チャンネル一覧">
+        <div class="sidebar-heading">
+          <h1 id="channel-list-heading" tabindex="-1">チャンネル</h1>
+          <button id="channel-join-open" type="button" class="button secondary">参加申請</button>
+          <button id="create-channel" type="button" class="button primary"><span aria-hidden="true">＋</span> 新規</button>
+        </div>
+        <div class="channel-filters">
+          <label class="screen-reader" for="channel-search">チャンネルを検索</label>
+          <input id="channel-search" type="search" placeholder="チャンネルを検索" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <button id="channel-unread-filter" class="button secondary" type="button" aria-pressed="false" aria-controls="channels">未読のみ</button>
+        </div>
+        <div id="channel-pages" class="channel-pages" role="group" aria-label="チャンネル一覧のページ" hidden>
+          <button id="channel-prev" class="button secondary" type="button" aria-controls="channels">前へ</button>
+          <span id="channel-page-range" class="subtle" role="status"></span>
+          <button id="channel-next" class="button secondary" type="button" aria-controls="channels">次へ</button>
+        </div>
+        <p id="channel-list-status" class="sidebar-empty subtle" role="status">読み込み中…</p>
+        <p id="channel-search-status" class="sidebar-empty subtle" role="status" hidden>一致するチャンネルはありません。</p>
+        <nav id="channels" class="channel-list" aria-label="参加中のチャンネル"></nav>
+      </aside>
+      <section id="empty-channel" class="empty-channel">
+        <span class="empty-mark" aria-hidden="true">#</span>
+        <h2>チャンネルを選択</h2>
+        <p class="subtle">会話を開くか、新しいチャンネルを作成できます。</p>
+      </section>
+      <section id="channel" class="channel" aria-labelledby="channel-title" hidden>
+        <header class="channel-header">
+          <button id="show-channels" class="button quiet back" type="button">← 一覧</button>
+          <div class="channel-heading">
+            <h2 id="channel-title"></h2>
+            <div class="channel-links">
+              <span id="channel-member-count" class="status-label"></span>
+              <button id="open-history-pins" class="members-link" type="button">固定した投稿</button>
+            </div>
+          </div>
+          <button id="open-history-search" class="button secondary" type="button" aria-label="履歴を検索・共有ファイル">履歴・添付</button>
+          <button id="view-members" class="button secondary" type="button">メンバー管理</button>
+        </header>
+        <div id="history" class="history" aria-label="メッセージ履歴" tabindex="0">
+          <button id="older" class="button secondary history-more" type="button" hidden>以前の履歴を読む</button>
+          <p id="older-status" class="form-status history-status" role="status" hidden></p>
+          <p id="history-status" class="history-status subtle" role="status"></p>
+          <div id="messages" class="messages"></div>
+          <button id="newer" class="button secondary history-more" type="button" hidden>続きの履歴を読む</button>
+        </div>
+        <form id="composer" class="composer" hidden>
+          <div class="composer-details">
+            <button id="history-jump" class="button quiet history-jump" type="button" hidden>最新の投稿へ</button>
+            <p id="channel-status" class="form-status" role="status" hidden></p>
+            <button id="cancel-text-receipt" class="button quiet check-submissions" type="button" hidden>本文の照会を中止</button>
+            <button id="view-sent-text" class="button secondary receipt-link" type="button" hidden>送信した本文を表示</button>
+            <p id="previous-submission-status" class="form-status" role="status" hidden></p>
+            <button id="cancel-previous-submission-check" class="button quiet check-submissions" type="button" hidden>前の照会を中止</button>
+            <details id="previous-receipt-posts" class="previous-receipt-posts" hidden>
+              <summary>確認した前の投稿を表示</summary>
+              <ul id="previous-receipt-list" aria-label="保存を確認した前の投稿" role="list"></ul>
+            </details>
+            <div id="reply-draft" class="reply-draft" hidden>
+              <div class="reply-copy"><strong id="reply-draft-author"></strong><span id="reply-draft-text"></span></div>
+              <button id="clear-reply" class="button quiet" type="button">返信先を解除</button>
+            </div>
+            <p id="upload-status" class="form-status" role="status" hidden></p>
+            <button id="view-sent-file" class="button secondary receipt-link" type="button" hidden>送信した添付を表示</button>
+            <div id="upload-selection" class="upload-selection" hidden>
+              <div class="upload-description"><strong id="upload-name" tabindex="-1"></strong><span id="upload-target" class="subtle"></span></div>
+              <button id="send-file" class="button primary" type="button">添付を送信</button>
+              <button id="discard-file" class="button quiet" type="button">選択を解除</button>
+              <button id="cancel-upload" class="button quiet" type="button" hidden>転送を中止</button>
+            </div>
+            <progress id="upload-progress" class="upload-progress" aria-label="添付の転送進捗" hidden></progress>
+            <button id="check-submissions" class="button secondary check-submissions" type="button" hidden>送信結果を確認</button>
+          </div>
+          <div class="compose-row">
+            <button id="attach" class="button secondary file-button" type="button" title="ファイルを添付（16 MiB まで）" aria-label="ファイルを添付"><span aria-hidden="true">＋</span></button>
+            <label class="screen-reader" for="message">メッセージ</label>
+            <textarea id="message" name="message" rows="2" maxlength="4000" placeholder="メッセージを入力" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required></textarea>
+            <button id="send" class="button primary" type="submit">送信</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <dialog id="history-search-dialog" class="search-dialog" aria-labelledby="history-search-title">
+      <div class="dialog-heading">
+        <h2 id="history-search-title">履歴を検索</h2>
+        <button id="close-history-search" class="button quiet" type="button">閉じる</button>
+      </div>
+      <div id="history-search-results">
+        <div class="dialog-modes" aria-label="表示内容">
+          <button id="history-mode-text" class="button quiet" type="button" aria-pressed="true">履歴検索</button>
+          <button id="history-mode-files" class="button quiet" type="button" aria-pressed="false">共有ファイル</button>
+          <button id="history-mode-pins" class="button quiet" type="button" aria-pressed="false">固定した投稿</button>
+        </div>
+        <form id="history-search-form">
+          <details id="history-date-filter" class="history-date-filter">
+            <summary>日付・投稿者で絞る</summary>
+            <div class="history-date-fields">
+              <label for="history-search-from">開始日<input id="history-search-from" type="date" max="9999-12-31"></label>
+              <label for="history-search-through">終了日<input id="history-search-through" type="date" max="9999-12-31"></label>
+            </div>
+            <label for="history-search-author">投稿者 ID</label>
+            <input id="history-search-author" type="text" maxlength="32" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+          </details>
+          <label id="history-search-label" for="history-search-query">本文・ファイル名</label>
+          <div class="search-input-row">
+            <input id="history-search-query" name="query" type="search" maxlength="100" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <button id="history-search-submit" class="button primary" type="submit">検索</button>
+          </div>
+        </form>
+        <p id="history-search-status" class="form-status" role="status" hidden></p>
+        <ul id="history-search-list" class="history-search-list"></ul>
+        <button id="history-search-more" class="button secondary" type="button" hidden>さらに以前を検索</button>
+        <button id="history-results-retry" class="button secondary" type="button" hidden>検索結果を再取得</button>
+      </div>
+      <div id="history-search-context" hidden>
+        <div class="history-context-actions">
+          <button id="history-search-back" class="button quiet" type="button">← 検索結果に戻る</button>
+          <button id="history-context-pin" class="button secondary" type="button" hidden>固定する</button>
+          <button id="history-context-withdraw" class="button secondary danger" type="button" hidden>投稿を取り消す</button>
+          <button id="history-context-retry" class="button secondary" type="button" hidden>前後の投稿を再取得</button>
+        </div>
+        <p id="history-context-status" class="form-status" role="status" hidden></p>
+        <div id="history-context-messages" class="messages history-context" aria-label="投稿の前後の履歴"></div>
+      </div>
+      <dialog id="withdrawal-dialog" role="alertdialog" aria-labelledby="withdrawal-title" aria-describedby="withdrawal-help">
+        <h2 id="withdrawal-title">投稿を取り消しますか？</h2>
+        <p id="withdrawal-help">この投稿の本文や添付は、チャンネルから見えなくなります。</p>
+        <div class="history-context-actions">
+          <button id="cancel-withdrawal" class="button secondary" type="button" autofocus>やめる</button>
+          <button id="confirm-withdrawal" class="button secondary danger" type="button">取り消す</button>
+        </div>
+      </dialog>
+    </dialog>
+
+    <dialog id="reaction-picker" aria-labelledby="reaction-picker-title">
+      <h2 id="reaction-picker-title" class="screen-reader">リアクションを選択</h2>
+      <div class="reaction-picker-row">
+        <div id="reaction-choices" class="reaction-choices"></div>
+        <button id="close-reaction-picker" class="reaction-choice" type="button" aria-label="閉じる">×</button>
+      </div>
+      <p id="reaction-picker-status" class="form-status" role="status" hidden></p>
+    </dialog>
+
+    <dialog id="edit-message-dialog" aria-labelledby="edit-message-title">
+      <form id="edit-message-form">
+        <h2 id="edit-message-title">投稿を編集</h2>
+        <label for="edit-message-text">本文</label>
+        <textarea id="edit-message-text" rows="4" maxlength="4000" required></textarea>
+        <p id="edit-message-status" class="form-status" role="status" hidden></p>
+        <div class="history-context-actions">
+          <button id="cancel-message-edit" class="button secondary" type="button">キャンセル</button>
+          <button id="save-message-edit" class="button primary" type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <main id="admin" class="admin-page" hidden>
+      <button id="back-to-chat" class="button quiet" type="button">← チャットに戻る</button>
+      <h1>ユーザー管理</h1>
+      <button id="open-admin-channel-members" class="button secondary" type="button">チャンネルの参加管理</button>
+      <div class="admin-directory-search">
+        <label for="admin-search">職員 ID を検索</label>
+        <div class="search-input-row">
+          <input id="admin-search" type="search" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <button id="admin-refresh" class="button secondary" type="button">更新</button>
+        </div>
+      </div>
+      <p id="admin-status" class="form-status" role="status" hidden></p>
+      <p id="admin-action-status" class="form-status" role="status" hidden></p>
+      <section class="admin-section" aria-labelledby="pending-title">
+        <h2 id="pending-title">承認待ち</h2>
+        <div id="pending" class="admin-list" tabindex="-1"></div>
+        <div class="admin-pagination" role="group" aria-label="承認待ちのページ">
+          <button id="pending-prev" class="button secondary" type="button" hidden>前のページ</button>
+          <span id="pending-page" class="field-hint" role="status"></span>
+          <button id="pending-next" class="button secondary" type="button" hidden>次のページ</button>
+        </div>
+      </section>
+      <section class="admin-section" aria-labelledby="registered-title">
+        <h2 id="registered-title">登録済み・却下済み</h2>
+        <div id="registered" class="admin-list" tabindex="-1"></div>
+        <div class="admin-pagination" role="group" aria-label="登録済み・却下済みのページ">
+          <button id="registered-prev" class="button secondary" type="button" hidden>前のページ</button>
+          <span id="registered-page" class="field-hint" role="status"></span>
+          <button id="registered-next" class="button secondary" type="button" hidden>次のページ</button>
+        </div>
+      </section>
+      <section class="admin-section" aria-labelledby="events-title">
+        <div class="section-heading">
+          <h2 id="events-title" tabindex="-1">アカウント操作履歴</h2>
+          <button id="events-refresh" class="button secondary" type="button">更新</button>
+        </div>
+        <p id="events-status" class="form-status" role="status" hidden></p>
+        <ul id="account-events" class="operation-events"></ul>
+        <button id="events-older" class="button secondary" type="button" hidden>以前の操作を読む</button>
+      </section>
+    </main>
+
+    <dialog id="account-settings" aria-labelledby="account-settings-title">
+      <div class="dialog-heading">
+        <h2 id="account-settings-title">アカウント設定</h2>
+        <button id="close-account-settings" class="button quiet" type="button">閉じる</button>
+      </div>
+      <div class="dialog-modes" role="group" aria-label="設定項目">
+        <button id="settings-sessions" class="button quiet" aria-controls="sessions-panel" aria-pressed="true" type="button">ログイン管理</button>
+        <button id="settings-password" class="button quiet" aria-controls="password-form" aria-pressed="false" type="button">パスワード変更</button>
+        <button id="hide-chat" class="button quiet" type="button">画面を隠す</button>
+      </div>
+      <label class="person-option">
+        <input id="idle-hide" type="checkbox">
+        操作が5分ないと画面を隠す（このタブ）
+      </label>
+      <section id="sessions-panel" aria-label="ログイン管理">
+        <div class="session-summary">
+          <strong id="session-count" role="status"></strong>
+          <button id="refresh-sessions" class="button secondary" type="button">更新</button>
+        </div>
+        <p id="session-expiry" class="field-hint"></p>
+        <p id="session-status" class="form-status" role="status" hidden></p>
+        <form id="session-revoke-form" hidden>
+          <p class="field-hint">今のログインを保ったまま、ほかのログインを終了できます。</p>
+          <label for="session-password">現在のパスワード</label>
+          <input id="session-password" name="current" type="password" autocomplete="current-password" required maxlength="256">
+          <button id="revoke-sessions" class="button secondary danger wide" type="submit">ほかのログインを終了</button>
+        </form>
+      </section>
+      <form id="password-form" hidden>
+        <p class="subtle">変更すると全端末からログアウトします。</p>
+        <label for="current-password">現在のパスワード</label>
+        <input id="current-password" name="current" type="password" autocomplete="current-password" required maxlength="256">
+        <label for="new-password">新しいパスワード</label>
+        <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="256">
+        <p class="field-hint">12文字以上。UTF-8 で256バイト以内。</p>
+        <label for="confirm-password">新しいパスワードの確認</label>
+        <input id="confirm-password" name="confirm" type="password" autocomplete="new-password" required maxlength="256">
+        <p id="password-status" class="form-status" role="status" hidden></p>
+        <button id="password-submit" class="button primary wide" type="submit">変更してログアウト</button>
+      </form>
+    </dialog>
+
+    <dialog id="admin-channel-dialog" aria-labelledby="admin-channel-dialog-title">
+      <div class="dialog-heading">
+        <h2 id="admin-channel-dialog-title">チャンネルの参加管理</h2>
+        <button id="close-admin-channel-members" class="button quiet" type="button">閉じる</button>
+      </div>
+      <p id="admin-channel-status" class="form-status" role="status" hidden></p>
+      <fieldset id="admin-channel-controls" class="dialog-controls">
+        <section id="admin-channel-directory" aria-label="チャンネル検索">
+          <form id="admin-channel-search-form">
+            <label for="admin-channel-search">チャンネル名で検索</label>
+            <div class="search-input-row">
+              <input id="admin-channel-search" type="search" maxlength="80" autocomplete="off" autofocus>
+              <button class="button secondary" type="submit">検索</button>
+            </div>
+          </form>
+          <ul id="admin-channel-results" class="operation-events"></ul>
+          <button id="admin-channel-more" class="button secondary" type="button" hidden>次のチャンネルを表示</button>
+        </section>
+        <section id="admin-channel-members" aria-labelledby="admin-channel-name" hidden>
+          <button id="admin-channel-back" class="button quiet" type="button">← チャンネル検索に戻る</button>
+          <h3 id="admin-channel-name" tabindex="-1"></h3>
+          <p id="admin-channel-count" class="subtle"></p>
+          <form id="admin-channel-member-search-form">
+            <label for="admin-channel-member-search">参加中の職員 ID で検索</label>
+            <div class="search-input-row">
+              <input id="admin-channel-member-search" type="search" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+              <button class="button secondary" type="submit">検索・更新</button>
+            </div>
+          </form>
+          <ul id="admin-channel-member-results" class="people-options"></ul>
+          <button id="admin-channel-member-more" class="button secondary" type="button" hidden>次の参加者を表示</button>
+          <form id="admin-channel-add-form">
+            <label for="admin-channel-add-id">追加する職員 ID</label>
+            <div class="search-input-row">
+              <input id="admin-channel-add-id" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+              <button class="button secondary" type="submit">追加を確認</button>
+            </div>
+          </form>
+        </section>
+        <section id="admin-channel-review" aria-labelledby="admin-channel-review-title" hidden>
+          <h3 id="admin-channel-review-title"></h3>
+          <p id="admin-channel-review-description" class="subtle"></p>
+          <div class="history-context-actions">
+            <button id="admin-channel-cancel" class="button secondary" type="button">やめる</button>
+            <button id="admin-channel-apply" class="button secondary" type="button"></button>
+          </div>
+        </section>
+      </fieldset>
+    </dialog>
+
+    <dialog id="admin-confirmation-dialog" role="alertdialog" aria-labelledby="admin-confirmation-title" aria-describedby="admin-confirmation-description">
+      <h2 id="admin-confirmation-title"></h2>
+      <p id="admin-confirmation-description"></p>
+      <div class="history-context-actions">
+        <button id="admin-confirmation-cancel" class="button secondary" type="button" autofocus>やめる</button>
+        <button id="admin-confirmation-submit" class="button secondary" type="button"></button>
+      </div>
+    </dialog>
+
+    <dialog id="issue-dialog" aria-labelledby="issue-title">
+      <div class="dialog-heading">
+        <h2 id="issue-title">再設定コードの発行</h2>
+        <button id="close-issue" class="button quiet" type="button">閉じる</button>
+      </div>
+      <p id="issue-description" class="subtle"></p>
+      <button id="issue-submit" class="button primary wide" type="button">コードを発行</button>
+      <p id="issue-status" class="form-status" role="status" hidden></p>
+      <div id="issued-code-field" hidden>
+        <label for="issued-code">再設定コード</label>
+        <input id="issued-code" type="text" readonly autocomplete="off" spellcheck="false">
+        <p id="issued-code-expiry" class="field-hint"></p>
+      </div>
+    </dialog>
+
+    <dialog id="channel-join-dialog" aria-labelledby="channel-join-title">
+      <div class="dialog-heading">
+        <h2 id="channel-join-title"></h2>
+        <button id="channel-join-close" class="button quiet" type="button">閉じる</button>
+      </div>
+      <p id="channel-join-help" class="subtle"></p>
+      <button id="channel-join-reception" class="button secondary" type="button" hidden></button>
+      <p id="channel-join-status" class="form-status" role="status" hidden></p>
+      <ul id="channel-join-list" class="operation-events people-options"></ul>
+      <div class="people-pagination">
+        <button id="channel-join-refresh" class="button secondary" type="button">更新</button>
+        <button id="channel-join-more" class="button secondary" type="button" hidden>さらに表示</button>
+      </div>
+    </dialog>
+
+    <dialog id="people-dialog" aria-labelledby="people-title">
+      <form id="people-form">
+        <div class="dialog-heading">
+          <h2 id="people-title"></h2>
+          <button id="close-people" class="button quiet" type="button" aria-label="閉じる">閉じる</button>
+        </div>
+        <div id="title-field" hidden>
+          <label for="new-title">チャンネル名</label>
+          <input id="new-title" name="title" type="text" maxlength="80" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+        </div>
+        <p id="people-help" class="subtle"></p>
+        <section id="people-rename" aria-label="チャンネル名の変更" hidden>
+          <label for="rename-title">新しいチャンネル名</label>
+          <input id="rename-title" type="text" maxlength="80" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <button id="people-rename-back" class="button quiet" type="button">← メンバー管理</button>
+          <button id="people-rename-retry" class="button secondary" type="button" hidden>現在の名前を再取得</button>
+        </section>
+        <section id="people-picker" aria-label="職員を選択" hidden>
+          <button id="people-invite-back" class="button quiet" type="button" hidden>← メンバー管理</button>
+          <button id="people-resume" class="button secondary" type="button" hidden></button>
+          <label for="people-search">職員 ID を検索</label>
+          <input id="people-search" type="search" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <p id="people-selected-count" class="field-hint" role="status"></p>
+          <p id="people-candidate-status" class="form-status" role="status" hidden></p>
+          <div id="people-candidates" class="people-options" aria-label="候補の職員" tabindex="-1"></div>
+          <div class="people-pagination">
+            <button id="people-candidates-prev" class="button secondary" type="button" hidden>前の候補</button>
+            <button id="people-candidates-next" class="button secondary" type="button" hidden>次の候補</button>
+            <button id="people-candidates-refresh" class="button secondary" type="button" hidden>候補を更新</button>
+            <button id="people-candidates-retry" class="button secondary" type="button" hidden>候補を再取得</button>
+          </div>
+        </section>
+        <section id="people-review" aria-labelledby="people-review-heading" hidden>
+          <h3 id="people-review-heading" tabindex="-1">共有先を確認</h3>
+          <p id="people-review-share" class="subtle"></p>
+          <ul id="people-review-list" class="operation-events people-options" aria-label="選んだ職員"></ul>
+          <button id="people-review-back" class="button quiet" type="button">← 選び直す</button>
+        </section>
+        <section id="people-members" aria-label="参加中の職員" hidden>
+          <button id="open-people-invite" class="button secondary" type="button">メンバーを追加</button>
+          <label for="member-search">参加者の職員 ID を検索</label>
+          <input id="member-search" type="search" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <p id="member-search-status" class="form-status" role="status" hidden></p>
+          <div id="people-options" class="people-options" aria-label="参加者の一覧" tabindex="-1"></div>
+          <div class="people-pagination">
+            <button id="member-prev" class="button secondary" type="button" hidden>前の参加者</button>
+            <button id="member-next" class="button secondary" type="button" hidden>次の参加者</button>
+            <button id="member-retry" class="button secondary" type="button" hidden>参加者を再取得</button>
+          </div>
+        </section>
+        <div id="people-management" class="people-management" hidden></div>
+        <section id="people-events" aria-label="参加操作の履歴" hidden>
+          <div class="section-heading">
+            <button id="people-events-back" class="button quiet" type="button">← メンバー管理</button>
+            <button id="people-events-refresh" class="button secondary" type="button">更新</button>
+          </div>
+          <ul id="people-event-list" class="operation-events"></ul>
+          <button id="people-events-older" class="button secondary" type="button" hidden>以前の操作を読む</button>
+        </section>
+        <p id="people-status" class="form-status" role="status" hidden></p>
+        <div class="people-submit-actions">
+          <button id="people-cancel" class="button secondary" type="button" hidden>キャンセル</button>
+          <button id="people-submit" class="button primary wide" type="submit" hidden></button>
+        </div>
+      </form>
+      <dialog id="member-action-dialog" role="alertdialog" aria-labelledby="member-action-title" aria-describedby="member-action-help">
+        <h2 id="member-action-title">参加操作の確認</h2>
+        <p id="member-action-help"></p>
+        <div class="history-context-actions">
+          <button id="member-action-cancel" class="button secondary" type="button" autofocus>やめる</button>
+          <button id="member-action-confirm" class="button secondary" type="button"></button>
+        </div>
+      </dialog>
+    </dialog>
+    <dialog id="privacy-screen" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">表示を確認しています</h2>
+      <p id="privacy-status" class="subtle" role="status">ログインと閲覧権限を確認します。</p>
+      <div class="history-context-actions">
+        <button id="privacy-retry" class="button primary" type="button" autofocus hidden>再試行</button>
+        <button id="privacy-logout" class="button quiet" type="button">ログアウト</button>
+      </div>
+    </dialog>
+  </body>
+</html>

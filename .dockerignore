@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!admin-totp.js
+!server.js
+!store.js
+!database.js
+!public
+!public/**

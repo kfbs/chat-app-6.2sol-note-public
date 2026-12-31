@@ -1,0 +1,21 @@
+{
+  "name": "chat-app-6.2sol-note",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  },
+  "dependencies": {
+    "otpauth": "9.6.0"
+  }
+}
